@@ -1,43 +1,46 @@
 let chatsActivos = new Set()
+let chatsApagados = new Set()
 let mensajesBot = new Set()
 
-let handler = m => m
+let handler = async (m, { text }) => {
+  let opcion = (text || '').trim().toLowerCase()
+  if (opcion === 'on') {
+    chatsActivos.add(m.chat)
+    chatsApagados.delete(m.chat)
+    let enviado = await m.reply('🤖 *Luna IA activada para este chat.*')
+    if (enviado?.key?.id) mensajesBot.add(enviado.key.id)
+  } else if (opcion === 'off') {
+    chatsActivos.delete(m.chat)
+    chatsApagados.add(m.chat)
+    let enviado = await m.reply('🛑 *Luna IA desactivada en este chat.*')
+    if (enviado?.key?.id) mensajesBot.add(enviado.key.id)
+  } else {
+    let enviado = await m.reply('Usa *.autopriv on* para encender o *.autopriv off* para apagar en este chat.')
+    if (enviado?.key?.id) mensajesBot.add(enviado.key.id)
+  }
+}
 
 handler.before = async function (m, { conn }) {
-  // Evitar que el bot se responda a sus propios mensajes
   if (m.key?.id && mensajesBot.has(m.key.id)) return
-
-  // Encender o apagar en el chat actual
-  if (m.fromMe && m.text) {
-    if (m.text.toLowerCase() === '.autopriv on') {
-      chatsActivos.add(m.chat)
-      await m.reply('🤖 *Luna IA activada para este chat.*')
-      return true
-    }
-    if (m.text.toLowerCase() === '.autopriv off') {
-      chatsActivos.delete(m.chat)
-      await m.reply('🛑 *Luna IA desactivada en este chat.*')
-      return true
-    }
-  }
-
   if (m.isGroup || !m.text) return
   if (/^[.#/!]/.test(m.text)) return
+  if (chatsApagados.has(m.chat)) return
 
-  let miNumero = conn.user?.id?.split(':') + '@s.whatsapp.net'
-  let esMiChat = (m.chat === miNumero)
+  let miNumero = (conn.user?.id?.split(':') || '') + '@s.whatsapp.net'
+  let miLid = (conn.user?.lid?.split(':') || '') + '@lid'
+  let esMiChat = (m.chat === miNumero || m.chat === miLid || m.sender === m.chat)
 
   // Si es chat con otra persona, ignorar tus propios mensajes
   if (!esMiChat && m.fromMe) return
 
-  // Revisar si la persona está guardada en tu agenda de contactos de WhatsApp
+  // Revisar si está guardado en tus contactos de WhatsApp
   let contacto = conn.contacts?.[m.chat]
   let esContactoGuardado = Boolean(contacto && contacto.name)
 
-  // Regla:
-  // - Si NO es contacto guardado (desconocido), responde SIEMPRE automático.
-  // - Si SÍ es contacto guardado (o es tu chat "Tú"), solo responde si activaste .autopriv on en ese chat.
-  if (esContactoGuardado || esMiChat) {
+  // - Si es tu chat "Tú": responde SIEMPRE sin necesidad de .autopriv on
+  // - Si NO es contacto guardado (desconocido): responde SIEMPRE sin necesidad de .autopriv on
+  // - Si SÍ es contacto guardado: solo responde si activaste .autopriv on
+  if (!esMiChat && esContactoGuardado) {
     if (!chatsActivos.has(m.chat)) return
   }
 
@@ -49,7 +52,7 @@ handler.before = async function (m, { conn }) {
 
     let res = await fetch(`https://delirius.store{encodeURIComponent(instruccion)}`)
     let json = await res.json()
-    let respuesta = json.data || json.result || '¡Hola! Soy el asistente de Yeshua. Ahora mismo está ocupado, pero dime en qué te puedo ayudar.'
+    let respuesta = json.data || json.result || '¡Hola! Aquí estoy, dime en qué te ayudo.'
 
     let enviado = await m.reply(respuesta)
     if (enviado?.key?.id) mensajesBot.add(enviado.key.id)
@@ -59,4 +62,6 @@ handler.before = async function (m, { conn }) {
   }
 }
 
+handler.command = /^(autopriv)$/i
 export default handler
+
