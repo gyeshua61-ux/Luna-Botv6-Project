@@ -1,22 +1,22 @@
-let autoPrivadoActivo = false
+let chatsActivos = new Set()
 
 let handler = m => m
 
 handler.before = async function (m, { conn }) {
   if (m.fromMe && m.text) {
     if (m.text.toLowerCase() === '.autopriv on') {
-      autoPrivadoActivo = true
-      await m.reply('🤖 *Auto-respuesta en chats privados ACTIVADA.*')
+      chatsActivos.add(m.chat)
+      await m.reply('🤖 *Asistente activado SOLO para este chat.*')
       return true
     }
     if (m.text.toLowerCase() === '.autopriv off') {
-      autoPrivadoActivo = false
-      await m.reply('🛑 *Auto-respuesta en chats privados DESACTIVADA.*')
+      chatsActivos.delete(m.chat)
+      await m.reply('🛑 *Asistente desactivado en este chat.*')
       return true
     }
   }
 
-  if (!autoPrivadoActivo) return
+  if (!chatsActivos.has(m.chat)) return
   if (m.isGroup || m.fromMe || !m.text) return
   if (/^[.#/!]/.test(m.text)) return
 
@@ -25,11 +25,12 @@ handler.before = async function (m, { conn }) {
     let prompt = encodeURIComponent(`Eres el asistente virtual de Yeshua en WhatsApp. Responde de forma amable, natural y breve en español a este mensaje: ${m.text}`)
     let res = await fetch(`https://delirius.store{prompt}`)
     let json = await res.json()
-    let respuesta = json.data || json.result || '¡Hola! En este momento Yeshua está ocupado, pero dime en qué te puedo ayudar.'
+    let respuesta = json.data || json.result || '¡Hola! Soy el asistente de Yeshua. Ahora mismo está ocupado, pero dime en qué te puedo ayudar.'
     await m.reply(respuesta)
   } catch (e) {
-    await m.reply('¡Hola! En este momento no puedo responder personalmente, pero déjame tu mensaje y te contesto pronto.')
+    await m.reply('¡Hola! Soy el asistente de Yeshua. En este momento no puede responder personalmente, pero déjame tu mensaje y te contesta pronto.')
   }
 }
 
 export default handler
+
