@@ -5,7 +5,7 @@ COPY package.json ./
 RUN npm install --legacy-peer-deps && npm install qrcode-terminal
 COPY . .
 EXPOSE 5000
-CMD ["node", "index.js", "--server"]
+CMD ["sh", "-c", "printf '2\\n' | node index.js --server"]
 
 
 
