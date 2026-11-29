@@ -26,20 +26,16 @@ handler.before = async function (m, { conn }) {
   if (/^[.#/!]/.test(m.text)) return
   if (chatsApagados.has(m.chat)) return
 
-  let miNumero = (conn.user?.id?.split(':') || '') + '@s.whatsapp.net'
-  let miLid = (conn.user?.lid?.split(':') || '') + '@lid'
-  let esMiChat = (m.chat === miNumero || m.chat === miLid || m.sender === m.chat)
+  let numBot = (conn.user?.id || '').split(':')[0].split('@')[0]
+  let lidBot = (conn.user?.lid || '').split(':')[0].split('@')[0]
+  let chatId = (m.chat || '').split('@')[0]
+  let esMiChat = (chatId === numBot || (lidBot && chatId === lidBot) || m.sender === m.chat)
 
-  // Si es chat con otra persona, ignorar tus propios mensajes
   if (!esMiChat && m.fromMe) return
 
-  // Revisar si está guardado en tus contactos de WhatsApp
   let contacto = conn.contacts?.[m.chat]
   let esContactoGuardado = Boolean(contacto && contacto.name)
 
-  // - Si es tu chat "Tú": responde SIEMPRE sin necesidad de .autopriv on
-  // - Si NO es contacto guardado (desconocido): responde SIEMPRE sin necesidad de .autopriv on
-  // - Si SÍ es contacto guardado: solo responde si activaste .autopriv on
   if (!esMiChat && esContactoGuardado) {
     if (!chatsActivos.has(m.chat)) return
   }
@@ -64,4 +60,3 @@ handler.before = async function (m, { conn }) {
 
 handler.command = /^(autopriv)$/i
 export default handler
-
