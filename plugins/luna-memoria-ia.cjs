@@ -1,7 +1,4 @@
 const fs = require('fs');
-let fetch;
-try { fetch = require('node-fetch'); } catch (e) { fetch = global.fetch; }
-
 const DB_FILE = './database.json';
 const MEMORIA_FILE = './memoria_chats.json';
 let yeshuaEnLinea = false;
@@ -55,42 +52,51 @@ handler.before = async function (m, { conn }) {
         let memoria = leerMemoria();
         if (!memoria[m.chat]) memoria[m.chat] = [];
         let txt = (m.text || '').toLowerCase();
+        
+        // Función para elegir al azar
         const alAzar = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-        if (yeshuaEnLinea) {
-            let historialTexto = memoria[m.chat].slice(-3).map(msg => `${msg.rol}: ${msg.texto}`).join('\n');
-            let instruccion = `Eres Luna, asistente de Yeshua. Historial:\n${historialTexto}\nCliente dice: "${m.text}"\nResponde breve (máx 2 líneas).`;
-
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-                let res = await fetch(`https://api.delirius.store/ai/gpt?text=${encodeURIComponent(instruccion)}`, { signal: controller.signal });
-                clearTimeout(timeoutId);
-                
-                let json = await res.json();
-                if (json.data || json.result || json.message) {
-                    respuesta = json.data || json.result || json.message;
-                } else { throw new Error('Sin respuesta'); }
-            } catch (e) {
-                let respuestas = [];
-                if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 ¿En qué te ayudo?', '¡Buenas! Soy Luna. ¿Qué necesitas?', '¡Hola! Yeshua está ocupado. ¿Te ayudo en algo?'];
-                else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! 😊 ¿Y tú?', '¡Excelente! Aquí ayudando. ¿Qué necesitas?', '¡Muy bien, gracias! ¿En qué te colaboro?'];
-                else if (/precio|cuanto|cuesta/.test(txt)) respuestas = ['💰 Te paso precios al rato.', 'En un momento te doy los precios.', 'Ya anoté que quieres precios. ¡Pronto!'];
-                else if (/queja|problema|molesto/.test(txt)) respuestas = ['Entiendo. 🙏 Lo marco como urgente.', 'Lamento eso. Yeshua lo verá pronto.', 'Ya lo anoté como prioridad para Yeshua.'];
-                else respuestas = ['Anotado. Yeshua te responde al rato. 📝', 'Recibido. Le paso tu mensaje a Yeshua.', 'Ok, ya guardé tu mensaje. Yeshua te escribirá.'];
-                respuesta = alAzar(respuestas);
-            }
+        // CEREBRO INDEPENDIENTE (Sin internet, sin "red lenta")
+        let respuestas = [];
+        
+        if (/hola|buenas|hey|saludos/.test(txt)) {
+            respuestas = [
+                '¡Hola! 👋 Soy Luna. Yeshua no está, pero anoté tu mensaje.',
+                '¡Buenas! Soy Luna. ¿En qué te puedo ayudar?',
+                '¡Hola! Deja tu mensaje y Yeshua lo verá pronto.'
+            ];
+        } else if (/como estas|como andas|que tal|todo bien/.test(txt)) {
+            respuestas = [
+                '¡Todo bien! 😊 ¿Y tú? Yeshua no está ahora.',
+                '¡Excelente! Aquí cuidando el chat. ¿Qué necesitas?',
+                '¡Muy bien, gracias! Yeshua no está disponible, pero dime.'
+            ];
+        } else if (/precio|cuanto|cuesta|tarifa/.test(txt)) {
+            respuestas = [
+                '💰 Yeshua te da los precios al conectarse.',
+                'Ya anoté que quieres precios. ¡Pronto te responde!',
+                'En un rato Yeshua te responde con los precios.'
+            ];
+        } else if (/queja|problema|molesto|estafa|reclamo/.test(txt)) {
+            respuestas = [
+                'Entiendo. 🙏 Marco tu queja como urgente.',
+                'Lamento eso. Yeshua lo verá apenas se conecte.',
+                'Anotado como prioridad alta para Yeshua.'
+            ];
         } else {
-            let respuestas = [];
-            if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 Yeshua no está, pero anoto tu mensaje.', '¡Buenas! Yeshua anda desconectado. ¿Qué necesitas?', '¡Hola! Deja tu mensaje y Yeshua lo verá.'];
-            else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! Yeshua no está ahora. ¿Te ayudo?', '¡Bien! Aquí cuidando el chat. ¿Qué necesitas?', '¡Excelente! Yeshua no está disponible, pero dime.'];
-            else if (/precio|cuanto|cuesta/.test(txt)) respuestas = ['💰 Yeshua te da precios al conectarse.', 'Ya anoté que quieres precios.', 'En un rato Yeshua te responde con precios.'];
-            else if (/queja|problema|molesto/.test(txt)) respuestas = ['Entiendo. 🙏 Marco tu queja como urgente.', 'Lamento eso. Yeshua lo verá pronto.', 'Anotado como prioridad para Yeshua.'];
-            else respuestas = ['Anotado. Yeshua te responde pronto. 📝', 'Recibido. Le paso el mensaje a Yeshua.', 'Ok, ya guardé tu mensaje. Yeshua te escribirá.'];
-            respuesta = alAzar(respuestas);
+            // Si escribe cualquier otra cosa (mensaje aleatorio)
+            respuestas = [
+                'Anotado. Yeshua te responde pronto. 📝',
+                'Recibido. Le paso el mensaje a Yeshua.',
+                'Ok, ya guardé tu mensaje. Yeshua te escribirá.',
+                'Entendido. Ya tiene tu mensaje. 🙌'
+            ];
         }
+        
+        // Seleccionar una respuesta aleatoria
+        respuesta = alAzar(respuestas);
 
+        // Guardar en memoria
         memoria[m.chat].push({ rol: 'Cliente', texto: m.text });
         memoria[m.chat].push({ rol: 'Luna', texto: respuesta });
         if (memoria[m.chat].length > 15) memoria[m.chat] = memoria[m.chat].slice(-15);
