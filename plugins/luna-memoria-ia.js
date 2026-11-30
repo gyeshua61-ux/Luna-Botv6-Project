@@ -51,7 +51,6 @@ handler.before = async function (m, { conn }) {
     if (esContactoGuardado && !estaActivo) return false;
 
     try {
-        // NOTA: Quitamos el "sendPresenceUpdate" para que no se quede pegado en "escribiendo..."
         let respuesta = '';
         let memoria = leerMemoria();
         if (!memoria[m.chat]) memoria[m.chat] = [];
@@ -63,7 +62,6 @@ handler.before = async function (m, { conn }) {
             let instruccion = `Eres Luna, asistente de Yeshua. Historial:\n${historialTexto}\nCliente dice: "${m.text}"\nResponde breve (máx 2 líneas).`;
 
             try {
-                // Límite de 5 segundos para que no se congele
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 5000);
 
@@ -75,7 +73,6 @@ handler.before = async function (m, { conn }) {
                     respuesta = json.data || json.result || json.message;
                 } else { throw new Error('Sin respuesta'); }
             } catch (e) {
-                // Cerebro independiente flexible
                 let respuestas = [];
                 if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 ¿En qué te ayudo?', '¡Buenas! Soy Luna. ¿Qué necesitas?', '¡Hola! Yeshua está ocupado. ¿Te ayudo en algo?'];
                 else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! 😊 ¿Y tú?', '¡Excelente! Aquí ayudando. ¿Qué necesitas?', '¡Muy bien, gracias! ¿En qué te colaboro?'];
@@ -85,7 +82,6 @@ handler.before = async function (m, { conn }) {
                 respuesta = alAzar(respuestas);
             }
         } else {
-            // MODO DESCONECTADO (Ultra rápido)
             let respuestas = [];
             if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 Yeshua no está, pero anoto tu mensaje.', '¡Buenas! Yeshua anda desconectado. ¿Qué necesitas?', '¡Hola! Deja tu mensaje y Yeshua lo verá.'];
             else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! Yeshua no está ahora. ¿Te ayudo?', '¡Bien! Aquí cuidando el chat. ¿Qué necesitas?', '¡Excelente! Yeshua no está disponible, pero dime.'];
