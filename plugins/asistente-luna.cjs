@@ -16,6 +16,8 @@ function guardarMemoria(memoria) {
 
 let handler = async (m, { conn, text, command, usedPrefix }) => {
     let opcion = text ? text.trim().toLowerCase() : '';
+    
+    // --- LÓGICA PARA YESHUA (IA) ---
     if (command === 'yeshua') {
         if (opcion === 'on') {
             yeshuaEnLinea = true;
@@ -23,7 +25,30 @@ let handler = async (m, { conn, text, command, usedPrefix }) => {
         } else if (opcion === 'off') {
             yeshuaEnLinea = false;
             m.reply('🛑 *Yeshua desconectado.* Modo rápido activado.');
+        } else {
+            m.reply(`Usa ${usedPrefix}yeshua on/off`);
         }
+    }
+
+    // --- LÓGICA PARA ACTIVAR/DESACTIVAR ---
+    if (command === 'activar') {
+        let db = { chatsActivos: [] };
+        if (fs.existsSync(DB_FILE)) {
+            try { let data = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8')); if(data.chatsActivos) db.chatsActivos = data.chatsActivos; } catch (e) {}
+        }
+        if (!db.chatsActivos.includes(m.chat)) db.chatsActivos.push(m.chat);
+        fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+        m.reply('🤖 *Atención al cliente ACTIVADA para este chat.*\n\nAhora el bot responderá a los mensajes de este contacto.');
+    }
+    
+    if (command === 'desactivar') {
+        let db = { chatsActivos: [] };
+        if (fs.existsSync(DB_FILE)) {
+            try { let data = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8')); if(data.chatsActivos) db.chatsActivos = data.chatsActivos; } catch (e) {}
+        }
+        db.chatsActivos = db.chatsActivos.filter(c => c !== m.chat);
+        fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+        m.reply('🛑 *Atención al cliente DESACTIVADA para este chat.*\n\nEl bot ya no responderá aquí.');
     }
 };
 
@@ -79,8 +104,8 @@ handler.before = async function (m, { conn }) {
     return false;
 };
 
-handler.command = /^(yeshua)$/i;
+handler.command = /^(yeshua|activar|desactivar)$/i;
 handler.tags = ['herramientas'];
-handler.help = ['yeshua on/off'];
+handler.help = ['yeshua on/off', 'activar', 'desactivar'];
 
 module.exports = handler;
