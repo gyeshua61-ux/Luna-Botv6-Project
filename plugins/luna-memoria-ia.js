@@ -25,7 +25,7 @@ let handler = async (m, { conn, text, command, usedPrefix }) => {
             m.reply('✅ *Yeshua en línea.* IA activada.');
         } else if (opcion === 'off') {
             yeshuaEnLinea = false;
-            m.reply('🛑 *Yeshua desconectado.* Modo breve activado.');
+            m.reply('🛑 *Yeshua desconectado.* Modo rápido activado.');
         } else {
             m.reply(`Usa ${usedPrefix}yeshua on/off`);
         }
@@ -51,7 +51,7 @@ handler.before = async function (m, { conn }) {
     if (esContactoGuardado && !estaActivo) return false;
 
     try {
-        await conn.sendPresenceUpdate('composing', m.chat);
+        // NOTA: Quitamos el "sendPresenceUpdate" para que no se quede pegado en "escribiendo..."
         let respuesta = '';
         let memoria = leerMemoria();
         if (!memoria[m.chat]) memoria[m.chat] = [];
@@ -59,17 +59,23 @@ handler.before = async function (m, { conn }) {
         const alAzar = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
         if (yeshuaEnLinea) {
-            let historialTexto = memoria[m.chat].slice(-5).map(msg => `${msg.rol}: ${msg.texto}`).join('\n');
-            let instruccion = `Eres Luna, asistente de Yeshua. Historial:\n${historialTexto}\nCliente dice: "${m.text}"\nResponde natural, breve (máx 2 líneas) y amable.`;
+            let historialTexto = memoria[m.chat].slice(-3).map(msg => `${msg.rol}: ${msg.texto}`).join('\n');
+            let instruccion = `Eres Luna, asistente de Yeshua. Historial:\n${historialTexto}\nCliente dice: "${m.text}"\nResponde breve (máx 2 líneas).`;
 
             try {
-                let res = await fetch(`https://api.delirius.store/ai/gpt?text=${encodeURIComponent(instruccion)}`);
+                // Límite de 5 segundos para que no se congele
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+                let res = await fetch(`https://api.delirius.store/ai/gpt?text=${encodeURIComponent(instruccion)}`, { signal: controller.signal });
+                clearTimeout(timeoutId);
+                
                 let json = await res.json();
                 if (json.data || json.result || json.message) {
                     respuesta = json.data || json.result || json.message;
                 } else { throw new Error('Sin respuesta'); }
             } catch (e) {
-                // Cerebro independiente flexible y CORTO
+                // Cerebro independiente flexible
                 let respuestas = [];
                 if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 ¿En qué te ayudo?', '¡Buenas! Soy Luna. ¿Qué necesitas?', '¡Hola! Yeshua está ocupado. ¿Te ayudo en algo?'];
                 else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! 😊 ¿Y tú?', '¡Excelente! Aquí ayudando. ¿Qué necesitas?', '¡Muy bien, gracias! ¿En qué te colaboro?'];
@@ -79,7 +85,7 @@ handler.before = async function (m, { conn }) {
                 respuesta = alAzar(respuestas);
             }
         } else {
-            // MODO DESCONECTADO (Mensajes cortos, directos y variados)
+            // MODO DESCONECTADO (Ultra rápido)
             let respuestas = [];
             if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 Yeshua no está, pero anoto tu mensaje.', '¡Buenas! Yeshua anda desconectado. ¿Qué necesitas?', '¡Hola! Deja tu mensaje y Yeshua lo verá.'];
             else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! Yeshua no está ahora. ¿Te ayudo?', '¡Bien! Aquí cuidando el chat. ¿Qué necesitas?', '¡Excelente! Yeshua no está disponible, pero dime.'];
@@ -91,7 +97,7 @@ handler.before = async function (m, { conn }) {
 
         memoria[m.chat].push({ rol: 'Cliente', texto: m.text });
         memoria[m.chat].push({ rol: 'Luna', texto: respuesta });
-        if (memoria[m.chat].length > 20) memoria[m.chat] = memoria[m.chat].slice(-20);
+        if (memoria[m.chat].length > 15) memoria[m.chat] = memoria[m.chat].slice(-15);
         guardarMemoria(memoria);
 
         await conn.sendMessage(m.chat, { text: respuesta }, { quoted: m });
