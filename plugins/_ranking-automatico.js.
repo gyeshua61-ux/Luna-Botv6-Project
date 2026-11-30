@@ -1,0 +1,36 @@
+const fs = require('fs');
+const DB_FILE = './database.json';
+
+setInterval(async () => {
+    let ahora = new Date();
+    // Se ejecuta los domingos (0) a las 12 del mediodía
+    if (ahora.getDay() === 0 && ahora.getHours() === 12) {
+        let conn = global.conn; 
+        if (!conn) return;
+
+        let db = { gruposActivos: [], actividadSemanal: {} };
+        if (fs.existsSync(DB_FILE)) {
+            try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8')); } catch(e) {}
+        }
+
+        for (let grupo of db.gruposActivos) {
+            let datos = db.actividadSemanal[grupo];
+            if (!datos) continue;
+            let lista = Object.entries(datos).sort((a, b) => b[1] - a[1]);
+            if (lista.length === 0) continue;
+
+            let [topUser, topPuntos] = lista[0];
+            try {
+                await conn.sendMessage(grupo, {
+                    text: `🏆 *RECONOCIMIENTO SEMANAL*\n\nEl más activo de la semana es:\n🥇 @${topUser.split('@')[0]} con *${topPuntos}* mensajes.\n\n¡Felicidades! 🎉`,
+                    mentions: [topUser]
+                });
+                db.actividadSemanal[grupo] = {}; // Reiniciar
+            } catch (e) {}
+        }
+        try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch(e) {}
+    }
+}, 60 * 60 * 1000); // Revisa cada hora
+
+let handler = {};
+module.exports = handler;
