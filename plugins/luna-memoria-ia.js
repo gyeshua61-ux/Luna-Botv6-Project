@@ -3,10 +3,9 @@ let fetch;
 try { fetch = require('node-fetch'); } catch (e) { fetch = global.fetch; }
 
 const DB_FILE = './database.json';
-const MEMORIA_FILE = './memoria_chats.json'; // Aquí se guarda lo que "aprende"
+const MEMORIA_FILE = './memoria_chats.json';
 let yeshuaEnLinea = false;
 
-// Función para leer la memoria
 function leerMemoria() {
     if (fs.existsSync(MEMORIA_FILE)) {
         try { return JSON.parse(fs.readFileSync(MEMORIA_FILE, 'utf-8')); } catch (e) { return {}; }
@@ -14,21 +13,19 @@ function leerMemoria() {
     return {};
 }
 
-// Función para guardar la memoria
 function guardarMemoria(memoria) {
     try { fs.writeFileSync(MEMORIA_FILE, JSON.stringify(memoria, null, 2)); } catch (e) {}
 }
 
 let handler = async (m, { conn, text, command, usedPrefix }) => {
     let opcion = text ? text.trim().toLowerCase() : '';
-    
     if (command === 'yeshua') {
         if (opcion === 'on') {
             yeshuaEnLinea = true;
-            m.reply('✅ *Yeshua está en línea.* El asistente responderá con IA y memoria.');
+            m.reply('✅ *Yeshua en línea.* IA activada.');
         } else if (opcion === 'off') {
             yeshuaEnLinea = false;
-            m.reply('🛑 *Yeshua está desconectado.* El asistente responderá breve.');
+            m.reply('🛑 *Yeshua desconectado.* Modo breve activado.');
         } else {
             m.reply(`Usa ${usedPrefix}yeshua on/off`);
         }
@@ -36,14 +33,11 @@ let handler = async (m, { conn, text, command, usedPrefix }) => {
 };
 
 handler.before = async function (m, { conn }) {
-    if (m.isGroup) return false;
-    if (m.fromMe) return false;
-    if (!m.text) return false;
+    if (m.isGroup || m.fromMe || !m.text) return false;
 
     let chatId = m.chat.split('@')[0];
     let numBot = conn.user.id.split(':')[0].split('@')[0];
-    if (chatId === numBot) return false;
-    if (/^[.#/!]/.test(m.text)) return false;
+    if (chatId === numBot || /^[.#/!]/.test(m.text)) return false;
 
     let db = { chatsActivos: [] };
     if (fs.existsSync(DB_FILE)) {
@@ -60,45 +54,44 @@ handler.before = async function (m, { conn }) {
         await conn.sendPresenceUpdate('composing', m.chat);
         let respuesta = '';
         let memoria = leerMemoria();
-
-        // Si no hay memoria de este chat, la creamos
         if (!memoria[m.chat]) memoria[m.chat] = [];
+        let txt = (m.text || '').toLowerCase();
+        const alAzar = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
         if (yeshuaEnLinea) {
-            // 1. Obtenemos el historial (las últimas 5 interacciones)
             let historialTexto = memoria[m.chat].slice(-5).map(msg => `${msg.rol}: ${msg.texto}`).join('\n');
-
-            // 2. Le pasamos el historial a la IA para que "recuerde"
-            let instruccion = `Eres Luna, la asistente virtual de Yeshua. 
-            Aquí está el historial de la conversación pasada con este cliente:
-            ${historialTexto}
-            
-            El cliente acaba de decir: "${m.text}"
-            Responde de forma natural, amable y breve, recordando lo que hablaron antes.`;
+            let instruccion = `Eres Luna, asistente de Yeshua. Historial:\n${historialTexto}\nCliente dice: "${m.text}"\nResponde natural, breve (máx 2 líneas) y amable.`;
 
             try {
                 let res = await fetch(`https://api.delirius.store/ai/gpt?text=${encodeURIComponent(instruccion)}`);
                 let json = await res.json();
-                respuesta = json.data || json.result || json.message || '¡Hola! Soy Luna.';
+                if (json.data || json.result || json.message) {
+                    respuesta = json.data || json.result || json.message;
+                } else { throw new Error('Sin respuesta'); }
             } catch (e) {
-                respuesta = '¡Hola! Soy Luna. La red está lenta, pero ya le avisé a Yeshua.';
+                // Cerebro independiente flexible y CORTO
+                let respuestas = [];
+                if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 ¿En qué te ayudo?', '¡Buenas! Soy Luna. ¿Qué necesitas?', '¡Hola! Yeshua está ocupado. ¿Te ayudo en algo?'];
+                else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! 😊 ¿Y tú?', '¡Excelente! Aquí ayudando. ¿Qué necesitas?', '¡Muy bien, gracias! ¿En qué te colaboro?'];
+                else if (/precio|cuanto|cuesta/.test(txt)) respuestas = ['💰 Te paso precios al rato.', 'En un momento te doy los precios.', 'Ya anoté que quieres precios. ¡Pronto!'];
+                else if (/queja|problema|molesto/.test(txt)) respuestas = ['Entiendo. 🙏 Lo marco como urgente.', 'Lamento eso. Yeshua lo verá pronto.', 'Ya lo anoté como prioridad para Yeshua.'];
+                else respuestas = ['Anotado. Yeshua te responde al rato. 📝', 'Recibido. Le paso tu mensaje a Yeshua.', 'Ok, ya guardé tu mensaje. Yeshua te escribirá.'];
+                respuesta = alAzar(respuestas);
             }
         } else {
-            // Respuestas breves si Yeshua está desconectado
-            let txt = (m.text || '').toLowerCase();
-            if (/hola|buenas/.test(txt)) respuesta = '¡Hola! 👋 Yeshua no está disponible, pero tu mensaje quedó registrado.';
-            else if (/precio|cuanto/.test(txt)) respuesta = '💰 Sobre precios, Yeshua te dará el detalle en cuanto se conecte.';
-            else if (/queja|problema/.test(txt)) respuesta = 'Entiendo. 🙏 Ya marqué tu mensaje como urgente para Yeshua.';
-            else respuesta = 'Hola, soy Luna. Yeshua está ocupado, pero ya recibió tu mensaje.';
+            // MODO DESCONECTADO (Mensajes cortos, directos y variados)
+            let respuestas = [];
+            if (/hola|buenas|hey/.test(txt)) respuestas = ['¡Hola! 👋 Yeshua no está, pero anoto tu mensaje.', '¡Buenas! Yeshua anda desconectado. ¿Qué necesitas?', '¡Hola! Deja tu mensaje y Yeshua lo verá.'];
+            else if (/como estas|que tal/.test(txt)) respuestas = ['¡Todo bien! Yeshua no está ahora. ¿Te ayudo?', '¡Bien! Aquí cuidando el chat. ¿Qué necesitas?', '¡Excelente! Yeshua no está disponible, pero dime.'];
+            else if (/precio|cuanto|cuesta/.test(txt)) respuestas = ['💰 Yeshua te da precios al conectarse.', 'Ya anoté que quieres precios.', 'En un rato Yeshua te responde con precios.'];
+            else if (/queja|problema|molesto/.test(txt)) respuestas = ['Entiendo. 🙏 Marco tu queja como urgente.', 'Lamento eso. Yeshua lo verá pronto.', 'Anotado como prioridad para Yeshua.'];
+            else respuestas = ['Anotado. Yeshua te responde pronto. 📝', 'Recibido. Le paso el mensaje a Yeshua.', 'Ok, ya guardé tu mensaje. Yeshua te escribirá.'];
+            respuesta = alAzar(respuestas);
         }
 
-        // 3. GUARDAMOS LA CONVERSACIÓN EN LA MEMORIA
         memoria[m.chat].push({ rol: 'Cliente', texto: m.text });
         memoria[m.chat].push({ rol: 'Luna', texto: respuesta });
-        
-        // Mantener solo los últimos 20 mensajes para que no se llene el archivo
         if (memoria[m.chat].length > 20) memoria[m.chat] = memoria[m.chat].slice(-20);
-        
         guardarMemoria(memoria);
 
         await conn.sendMessage(m.chat, { text: respuesta }, { quoted: m });
